@@ -1,0 +1,11 @@
+# Build output
+bin/
+obj/
+
+# Publish output
+dist/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PrintBlanks.App/PrintBlanks.App.csproj" />
+    <Project Path="src/PrintBlanks.Core/PrintBlanks.Core.csproj" />
+  </Folder>
+</Solution>
