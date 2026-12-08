@@ -1,0 +1,111 @@
+name: build
+
+# Builds self-contained deliverables for all five target runtimes and uploads
+# each as a workflow artifact. GitHub-hosted runners + the default GITHUB_TOKEN
+# are all this needs — no repository secrets or settings changes required.
+#
+# NOTE: the macOS .app bundles produced here are UNSIGNED and NOT notarized, so
+# Gatekeeper will warn on first launch (right-click > Open, or clear the
+# quarantine attribute). Signing/notarization would require adding an Apple
+# Developer certificate as a repository secret; left out on purpose for now.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:   # lets you trigger a build manually from the Actions tab
+
+# A newer push to the same branch cancels an in-flight run for it.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false   # one RID failing shouldn't abort the others
+      matrix:
+        include:
+          - { rid: win-x64,   os: windows-latest }
+          - { rid: win-arm64, os: windows-latest }
+          - { rid: win-x86,   os: windows-latest }
+          - { rid: osx-arm64, os: macos-latest }
+          - { rid: osx-x64,   os: macos-latest }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # ---- Windows: single-file, self-contained exe ------------------------
+      - name: Publish (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          dotnet publish src/PrintBlanks.Desktop/PrintBlanks.Desktop.csproj \
+            -c Release -r ${{ matrix.rid }} --self-contained \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -o "dist/${{ matrix.rid }}"
+
+      # ---- macOS: publish into a hand-assembled .app bundle ----------------
+      # A plain `dotnet publish` on macOS yields a bare executable, not a
+      # double-clickable app, so we wrap it in the standard bundle layout and
+      # write a minimal Info.plist. Not single-file here: a folder bundle is
+      # more reliable for the SkiaSharp native dylibs.
+      - name: Publish (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          APP="dist/${{ matrix.rid }}/PrintBlankNextGenLabels.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          dotnet publish src/PrintBlanks.Desktop/PrintBlanks.Desktop.csproj \
+            -c Release -r ${{ matrix.rid }} --self-contained \
+            -o "$APP/Contents/MacOS"
+          chmod +x "$APP/Contents/MacOS/PrintNextGenBlanks"
+
+          # Build a .icns from the Windows .ico using only the macOS built-ins
+          # (sips + iconutil): extract the .ico to a PNG, render every size
+          # iconutil expects, then assemble. No extra tooling on the runner.
+          sips -s format png src/PrintBlanks.Desktop/PrintBlanks.ico --out icon.png
+          mkdir icon.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s             icon.png --out "icon.iconset/icon_${s}x${s}.png"
+            sips -z $((s*2)) $((s*2)) icon.png --out "icon.iconset/icon_${s}x${s}@2x.png"
+          done
+          iconutil -c icns icon.iconset -o "$APP/Contents/Resources/PrintBlankNextGenLabels.icns"
+          rm -rf icon.iconset icon.png
+
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>                 <string>Print NextGen Blanks</string>
+            <key>CFBundleDisplayName</key>          <string>Print NextGen Blanks</string>
+            <key>CFBundleIdentifier</key>           <string>church.ccof.printblanknextgenlabels.app</string>
+            <key>CFBundleExecutable</key>           <string>PrintNextGenBlanks</string>
+            <key>CFBundleIconFile</key>             <string>PrintBlankNextGenLabels</string>
+            <key>CFBundlePackageType</key>          <string>APPL</string>
+            <key>CFBundleShortVersionString</key>   <string>4.0.0</string>
+            <key>CFBundleVersion</key>              <string>4.0.0</string>
+            <key>LSMinimumSystemVersion</key>       <string>11.0</string>
+            <key>NSHighResolutionCapable</key>      <true/>
+          </dict>
+          </plist>
+          PLIST
+          # Zip the bundle so the executable bit and layout survive upload.
+          ditto -c -k --keepParent "$APP" "dist/${{ matrix.rid }}/PrintBlankNextGenLabels-${{ matrix.rid }}.app.zip"
+          rm -rf "$APP"
+
+      - name: Upload ${{ matrix.rid }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrintBlankNextGenLabels-${{ matrix.rid }}
+          path: dist/${{ matrix.rid }}/*
+          if-no-files-found: error

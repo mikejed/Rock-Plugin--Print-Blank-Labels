@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using PrintBlanks.Core;
 
 namespace PrintBlanks.App;
@@ -29,15 +29,15 @@ public sealed class MainViewModel : ViewModelBase
         _serverAddress = _settings.ServerAddress;
         _username = _settings.Username;
 
-        RemoveLabelCommand = new RelayCommand(p => RemoveLabel(p as QueuedLabelViewModel),
-                                              p => (p as QueuedLabelViewModel ?? SelectedLabel) is not null);
+        RemoveLabelCommand = new RelayCommand<object?>(p => RemoveLabel(p as QueuedLabelViewModel),
+                                                       p => (p as QueuedLabelViewModel ?? SelectedLabel) is not null);
         RefreshPreviewCommand = new AsyncRelayCommand(RefreshPreviewAsync, () => SelectedLabel is not null);
         PrintCommand = new AsyncRelayCommand(PrintAsync, () => TotalLabels > 0 && HasPrinterTarget);
         LoadFromServerCommand = new RelayCommand(() => LoadFromServerRequested?.Invoke());
 
-        NextCommand = new RelayCommand(_ => Advance(), _ => CanAdvance);
-        BackCommand = new RelayCommand(_ => { if (CurrentStep > 1) CurrentStep--; }, _ => CurrentStep > 1);
-        GoToStepCommand = new RelayCommand(p => GoToStep(ToStep(p)), p => CanGoTo(ToStep(p)));
+        NextCommand = new RelayCommand(Advance, () => CanAdvance);
+        BackCommand = new RelayCommand(() => { if (CurrentStep > 1) CurrentStep--; }, () => CurrentStep > 1);
+        GoToStepCommand = new RelayCommand<object?>(p => GoToStep(ToStep(p)), p => CanGoTo(ToStep(p)));
 
         Steps = new ObservableCollection<WizardStepViewModel>
         {
@@ -47,6 +47,7 @@ public sealed class MainViewModel : ViewModelBase
             new(4, "Review & print",   "Make it happen",        GoToStepCommand),
         };
         RefreshSteps();
+        _selectedStep = Steps[_currentStep - 1];
         RestoreLabels();
     }
 
@@ -71,14 +72,43 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (!Set(ref _currentStep, value)) return;
             OnPropertyChanged(nameof(NextLabel));
+            OnPropertyChanged(nameof(IsStep1));
+            OnPropertyChanged(nameof(IsStep2));
+            OnPropertyChanged(nameof(IsStep3));
+            OnPropertyChanged(nameof(IsStep4));
+            OnPropertyChanged(nameof(ShowSidePreview));
             RefreshSteps();
+            _selectedStep = Steps[value - 1];                 // keep the rail selection in step, no re-entry
+            OnPropertyChanged(nameof(SelectedStep));
             RefreshSummaries();
-            CommandManager.InvalidateRequerySuggested();
+            RaiseCanExecuteChanged();
             if (value == StepCount) _ = RefreshConfiguredPreviewsAsync();   // step 4 shows the real configured code
         }
     }
 
     public ObservableCollection<WizardStepViewModel> Steps { get; }
+
+    // Two-way bound to the step rail (ListBox). Clicking a step navigates to it when allowed;
+    // a disallowed click snaps the selection back to the current step.
+    private WizardStepViewModel? _selectedStep;
+    public WizardStepViewModel? SelectedStep
+    {
+        get => _selectedStep;
+        set
+        {
+            if (!Set(ref _selectedStep, value) || value is null) return;
+            if (CanGoTo(value.Number)) GoToStep(value.Number);
+            else { _selectedStep = Steps[_currentStep - 1]; OnPropertyChanged(nameof(SelectedStep)); }
+        }
+    }
+
+    // Step visibility, as plain bools (Avalonia binds IsVisible to a bool directly).
+    public bool IsStep1 => CurrentStep == 1;
+    public bool IsStep2 => CurrentStep == 2;
+    public bool IsStep3 => CurrentStep == 3;
+    public bool IsStep4 => CurrentStep == 4;
+    public bool ShowSidePreview => IsStep1 || IsStep4;   // the right-hand preview column (steps 1 & 4)
+    public bool HasNoLabels => QueuedLabels.Count == 0;
 
     private static readonly string[] Titles = { "Choose labels", "Configure fields", "Code & printer", "Review & print" };
     // Next shows the following step's name; it's hidden on the last step, so clamp the index.
@@ -170,12 +200,12 @@ public sealed class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasPrinterTarget));
         RefreshSummaries();
-        CommandManager.InvalidateRequerySuggested();
+        RaiseCanExecuteChanged();
     }
 
     // --- Batch ---
     private int _sets;
-    public int Sets { get => _sets; set { if (Set(ref _sets, value)) { RefreshSummaries(); CommandManager.InvalidateRequerySuggested(); } } }
+    public int Sets { get => _sets; set { if (Set(ref _sets, value)) { RefreshSummaries(); RaiseCanExecuteChanged(); } } }
 
     // --- Review summaries (step 4) ---
     public int TotalLabels => QueuedLabels.Count * Math.Max(0, Sets);
@@ -235,6 +265,7 @@ public sealed class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(CodeSummary));
         OnPropertyChanged(nameof(PrinterSummary));
         OnPropertyChanged(nameof(FieldsSummary));
+        OnPropertyChanged(nameof(HasNoLabels));
     }
 
     // --- Server (for the load dialog) ---
@@ -247,16 +278,32 @@ public sealed class MainViewModel : ViewModelBase
     private string _status = "Ready.";
     public string Status { get => _status; private set => Set(ref _status, value); }
 
-    public ICommand RemoveLabelCommand { get; }
-    public ICommand RefreshPreviewCommand { get; }
-    public ICommand PrintCommand { get; }
-    public ICommand LoadFromServerCommand { get; }
-    public ICommand NextCommand { get; }
-    public ICommand BackCommand { get; }
-    public ICommand GoToStepCommand { get; }
+    public IRelayCommand RemoveLabelCommand { get; }
+    public IAsyncRelayCommand RefreshPreviewCommand { get; }
+    public IAsyncRelayCommand PrintCommand { get; }
+    public IRelayCommand LoadFromServerCommand { get; }
+    public IRelayCommand NextCommand { get; }
+    public IRelayCommand BackCommand { get; }
+    public IRelayCommand GoToStepCommand { get; }
+
+    private void RaiseCanExecuteChanged()
+    {
+        // Avalonia has no global CommandManager requery; nudge the commands whose CanExecute
+        // depends on mutable state (step, label count, printer target).
+        NextCommand.NotifyCanExecuteChanged();
+        BackCommand.NotifyCanExecuteChanged();
+        GoToStepCommand.NotifyCanExecuteChanged();
+        PrintCommand.NotifyCanExecuteChanged();
+        RemoveLabelCommand.NotifyCanExecuteChanged();
+        RefreshPreviewCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>Raised when the user asks to load labels; the view shows the server dialog.</summary>
     public event Action? LoadFromServerRequested;
+
+    /// <summary>Set by the view: confirm a print run (returns true to proceed) and show an error.</summary>
+    public Func<string, Task<bool>>? ConfirmAsync;
+    public Func<string, Task>? ShowErrorAsync;
 
     public void AddServerLabels(IEnumerable<(string Name, string Content, DesignedLabel Label, List<FieldState> States)> labels)
     {
@@ -270,7 +317,7 @@ public sealed class MainViewModel : ViewModelBase
             _suppressSelectionRefresh = false;
         }
         RefreshSummaries();
-        CommandManager.InvalidateRequerySuggested();
+        RaiseCanExecuteChanged();
         _ = RefreshAllPreviewsAsync();   // populate step-1 thumbnails and the gallery
         Save();
     }
@@ -304,7 +351,7 @@ public sealed class MainViewModel : ViewModelBase
             _suppressSelectionRefresh = false;
         }
         RefreshSummaries();
-        CommandManager.InvalidateRequerySuggested();
+        RaiseCanExecuteChanged();
         _ = RefreshAllPreviewsAsync();
     }
 
@@ -346,7 +393,7 @@ public sealed class MainViewModel : ViewModelBase
         if (ReferenceEquals(target, SelectedLabel))
             SelectedLabel = QueuedLabels.Count > 0 ? QueuedLabels[Math.Min(idx, QueuedLabels.Count - 1)] : null;
         RefreshSummaries();
-        CommandManager.InvalidateRequerySuggested();
+        RaiseCanExecuteChanged();
         Save();   // persist the updated set
     }
 
@@ -375,10 +422,9 @@ public sealed class MainViewModel : ViewModelBase
         if (QueuedLabels.Count == 0) { Status = "No labels queued."; return; }
         if (Sets < 1) { Status = "Enter at least one set to print."; return; }
 
-        var confirm = MessageBox.Show(
-            $"Print {Sets} set(s) of {QueuedLabels.Count} label(s)?",
-            "Print", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (ConfirmAsync is not null &&
+            !await ConfirmAsync($"Print {Sets} set(s) of {QueuedLabels.Count} label(s)?"))
+            return;
 
         var gen = new SecurityCodeGenerator
         {
@@ -415,7 +461,7 @@ public sealed class MainViewModel : ViewModelBase
         catch (Exception ex)
         {
             Status = "Print failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Print failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (ShowErrorAsync is not null) await ShowErrorAsync(ex.Message);
         }
     }
 

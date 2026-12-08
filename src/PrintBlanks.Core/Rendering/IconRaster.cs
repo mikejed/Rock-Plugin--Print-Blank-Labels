@@ -1,12 +1,6 @@
-using System.Linq;
 using System.Reflection;
 using System.Text.Json;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Drawing.Text;
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
+using SkiaSharp;
 
 namespace PrintBlanks.Core;
 
@@ -62,52 +56,50 @@ public static class LabelIcons
 /// <summary>
 /// Renders a Font Awesome Solid glyph to a 1-bit GRF bitmap that fits the field, so icons
 /// go into the ZPL as a compact ^GFA graphic (reusing the image pipeline). The font is
-/// embedded in this assembly.
+/// embedded in this assembly. SkiaSharp is being used so this runs cross-platform.
 /// </summary>
-[SupportedOSPlatform("windows")]
 public static class IconRaster
 {
-    private static readonly PrivateFontCollection FontCollection = LoadFont();
-    private static readonly FontFamily Family = FontCollection.Families[0];
+    private static readonly SKTypeface Typeface = LoadFont();
 
-    private static PrivateFontCollection LoadFont()
+    private static SKTypeface LoadFont()
     {
-        var pfc = new PrivateFontCollection();
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("fa-solid-900.ttf")
             ?? throw new InvalidOperationException("Embedded font fa-solid-900.ttf not found.");
-        var bytes = new byte[stream.Length];
-        stream.ReadExactly(bytes);
-        var ptr = Marshal.AllocCoTaskMem(bytes.Length);     // held for process lifetime
-        Marshal.Copy(bytes, 0, ptr, bytes.Length);
-        pfc.AddMemoryFont(ptr, bytes.Length);
-        return pfc;
+        return SKTypeface.FromStream(stream)
+            ?? throw new InvalidOperationException("Could not load embedded font fa-solid-900.ttf.");
     }
 
     public static (byte[] Grf, int BytesPerRow) ToGrf(char glyph, int width, int height)
     {
-        using var canvas = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(canvas))
+        using var canvas = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var c = new SKCanvas(canvas))
         {
-            g.Clear(Color.White);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            c.Clear(SKColors.White);
 
-            var style = FontStyle.Regular;
-            foreach (var s in new[] { FontStyle.Regular, FontStyle.Bold, FontStyle.Italic })
-                if (Family.IsStyleAvailable(s)) { style = s; break; }
+            // Outline the glyph at em-size = height, then fit-and-center it like the GDI+ version.
+            using var textPaint = new SKPaint
+            {
+                Typeface = Typeface,
+                TextSize = height,
+                TextEncoding = SKTextEncoding.Utf16,
+                IsAntialias = true
+            };
+            using var path = textPaint.GetTextPath(glyph.ToString(), 0, 0);
 
-            using var path = new GraphicsPath();
-            path.AddString(glyph.ToString(), Family, (int)style, height, PointF.Empty, StringFormat.GenericTypographic);
-
-            var b = path.GetBounds();
+            var b = path.Bounds;
             if (b.Width > 0 && b.Height > 0)
             {
                 var scale = Math.Min(width / b.Width, height / b.Height) * 0.9f;
-                var m = new Matrix();
-                m.Translate((width - b.Width * scale) / 2f, (height - b.Height * scale) / 2f);
-                m.Scale(scale, scale);
-                m.Translate(-b.X, -b.Y);
+                // Shift the glyph's bounds origin to 0, scale, then center in the field.
+                // Composed into one affine: x' = scale*x + (tx - scale*b.Left), same for y.
+                var tx = (width - b.Width * scale) / 2f;
+                var ty = (height - b.Height * scale) / 2f;
+                var m = SKMatrix.CreateScaleTranslation(scale, scale, tx - scale * b.Left, ty - scale * b.Top);
                 path.Transform(m);
-                g.FillPath(Brushes.Black, path);
+
+                using var fill = new SKPaint { IsAntialias = true, Color = SKColors.Black, Style = SKPaintStyle.Fill };
+                c.DrawPath(path, fill);
             }
         }
         return ImageRaster.PackGrf(canvas);

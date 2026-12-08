@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using PrintBlanks.Core;
 
 namespace PrintBlanks.App;
@@ -20,16 +19,16 @@ public sealed class QueuedLabelViewModel : ViewModelBase
 
     // Step-2 preview: field config applied, with a fixed placeholder code (the real code
     // format isn't chosen until step 3, so step 2 shows "M4K" like the step-1 design preview).
-    private ImageSource? _preview;
-    public ImageSource? Preview { get => _preview; private set => Set(ref _preview, value); }
+    private Bitmap? _preview;
+    public Bitmap? Preview { get => _preview; private set => Set(ref _preview, value); }
 
     // Step-4 preview: same field config, but with a sample of the actual configured code.
-    private ImageSource? _configuredPreview;
-    public ImageSource? ConfiguredPreview { get => _configuredPreview; private set => Set(ref _configuredPreview, value); }
+    private Bitmap? _configuredPreview;
+    public Bitmap? ConfiguredPreview { get => _configuredPreview; private set => Set(ref _configuredPreview, value); }
 
     // The label as designed — every field shown — for the step-1 thumbnails and preview.
-    private ImageSource? _fullPreview;
-    public ImageSource? FullPreview { get => _fullPreview; private set => Set(ref _fullPreview, value); }
+    private Bitmap? _fullPreview;
+    public Bitmap? FullPreview { get => _fullPreview; private set => Set(ref _fullPreview, value); }
 
     // Empty unless a render fails (shown under the preview); keeps a failed preview from looking blank.
     private string _previewStatus = "";
@@ -75,7 +74,7 @@ public sealed class QueuedLabelViewModel : ViewModelBase
             PreviewStatus = "Rendering preview…";
             var png = await RenderConfiguredAsync(SampleCode);
             if (seq != _previewSeq) return;   // a newer refresh superseded this one
-            Preview = ToImageSource(png);
+            Preview = ToImage(png);
             PreviewStatus = "";
         }
         catch (Exception ex)
@@ -101,7 +100,7 @@ public sealed class QueuedLabelViewModel : ViewModelBase
             PreviewStatus = "Rendering preview…";
             var png = await RenderConfiguredAsync(code);
             if (seq != _configSeq) return;
-            ConfiguredPreview = ToImageSource(png);
+            ConfiguredPreview = ToImage(png);
             PreviewStatus = "";
         }
         catch (Exception ex)
@@ -131,7 +130,7 @@ public sealed class QueuedLabelViewModel : ViewModelBase
             var zpl = new ZplRenderer(Dpi).Render(Label, new DesignValueProvider(SampleCode));
             var png = await Labelary.RenderAsync(zpl, Label.Width, Label.Height);
             if (seq != _fullSeq) return;
-            FullPreview = ToImageSource(png);
+            FullPreview = ToImage(png);
         }
         catch
         {
@@ -139,15 +138,9 @@ public sealed class QueuedLabelViewModel : ViewModelBase
         }
     }
 
-    private static ImageSource ToImageSource(byte[] png)
+    private static Bitmap ToImage(byte[] png)
     {
-        var bmp = new BitmapImage();
         using var ms = new MemoryStream(png);
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.StreamSource = ms;
-        bmp.EndInit();
-        bmp.Freeze();
-        return bmp;
+        return new Bitmap(ms);
     }
 }

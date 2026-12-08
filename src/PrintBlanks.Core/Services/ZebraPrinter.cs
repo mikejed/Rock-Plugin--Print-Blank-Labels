@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 
@@ -6,7 +5,7 @@ namespace PrintBlanks.Core;
 
 public enum PrinterTarget { Network, Share }
 
-/// <summary>Sends raw ZPL to a Zebra printer over TCP:9100 or a Windows printer share (spec §9).</summary>
+/// <summary>Sends raw ZPL to a Zebra printer over TCP:9100 or an OS-visible share (spec §9).</summary>
 public static class ZebraPrinter
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
@@ -22,26 +21,15 @@ public static class ZebraPrinter
         ns.Flush();
     }
 
-    public static void SendToShare(string uncPath, string zpl)
+    public static void SendToShare(string sharePath, string zpl)
     {
-        var tmp = Path.Combine(Path.GetTempPath(), $"pbl_{Guid.NewGuid():N}.zpl");
-        File.WriteAllText(tmp, zpl, Utf8NoBom);
-        try
-        {
-            var psi = new ProcessStartInfo("cmd.exe", $"/c copy /b \"{tmp}\" \"{uncPath}\"")
-            {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardError = true
-            };
-            using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start copy.");
-            p.WaitForExit();
-            if (p.ExitCode != 0)
-                throw new InvalidOperationException($"Copy to printer share failed: {p.StandardError.ReadToEnd()}");
-        }
-        finally
-        {
-            try { File.Delete(tmp); } catch { /* ignore */ }
-        }
+        var bytes = Utf8NoBom.GetBytes(zpl);
+        // Write the ZPL straight to the share the OS can see — cross-platform, no shell.
+        // A mounted file-share folder (\\host\share on Windows, /Volumes/share on macOS) gets a
+        // uniquely named job file; a direct file or printer-share endpoint is written in place.
+        var target = Directory.Exists(sharePath)
+            ? Path.Combine(sharePath, $"pbl_{Guid.NewGuid():N}.zpl")
+            : sharePath;
+        File.WriteAllBytes(target, bytes);
     }
 }

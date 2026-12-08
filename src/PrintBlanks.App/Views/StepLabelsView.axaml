@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             x:Class="PrintBlanks.App.Views.StepLabelsView">
+
+  <DockPanel>
+    <!-- Header: title + intro on the left, Load button on the right -->
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+      <StackPanel Margin="0,0,20,0">
+        <TextBlock Text="Choose labels" FontSize="19" FontWeight="Bold"/>
+        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"
+                   Margin="0,2,0,0" TextWrapping="Wrap">
+          <Run Text="Load the labels to print from your Rock server."/>
+          <LineBreak/>
+          <Run Text="One of every label shown here will print in each set."/>
+        </TextBlock>
+      </StackPanel>
+      <!-- Accent (primary) while empty, so it's the main call to action; plain once labels load. -->
+      <Button Grid.Column="1" VerticalAlignment="Center" Classes.accent="{Binding HasNoLabels}"
+              Command="{Binding LoadFromServerCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ui:FASymbolIcon Symbol="CloudDownload"/>
+          <TextBlock Text="Load from server" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <TextBlock DockPanel.Dock="Top" Margin="2,10,0,0" IsVisible="{Binding HasNoLabels}"
+               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+               Text="No labels yet. Click “Load from server” to pull your check-in designs."/>
+
+    <!-- Loaded labels: divider rows with a remove button each. -->
+    <ScrollViewer Margin="0,6,0,0">
+      <ItemsControl ItemsSource="{Binding QueuedLabels}" Margin="0,0,4,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="72" Height="44" CornerRadius="3" Background="White"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                  <Image Source="{Binding FullPreview}" Stretch="Uniform" Margin="3"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                  <TextBlock Text="{Binding Meta}" FontSize="11" Margin="0,1,0,0"
+                             Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" VerticalAlignment="Center" Padding="7" ToolTip.Tip="Remove"
+                        Command="{Binding $parent[UserControl].DataContext.RemoveLabelCommand}"
+                        CommandParameter="{Binding}">
+                  <ui:FASymbolIcon Symbol="Delete"/>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -19,10 +19,13 @@ public sealed class WizardStepViewModel : ViewModelBase
     }
 
     private bool _isActive;
-    public bool IsActive { get => _isActive; private set => Set(ref _isActive, value); }
+    public bool IsActive { get => _isActive; private set { if (Set(ref _isActive, value)) OnPropertyChanged(nameof(IsPending)); } }
 
     private bool _isDone;
-    public bool IsDone { get => _isDone; private set => Set(ref _isDone, value); }
+    public bool IsDone { get => _isDone; private set { if (Set(ref _isDone, value)) OnPropertyChanged(nameof(IsPending)); } }
+
+    /// <summary>Neither the current step nor a completed one — drawn as a plain numbered bubble.</summary>
+    public bool IsPending => !IsActive && !IsDone;
 
     /// <summary>Recompute done/active against the wizard's current step.</summary>
     public void Refresh(int currentStep)

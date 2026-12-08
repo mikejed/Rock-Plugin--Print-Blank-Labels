@@ -1,0 +1,145 @@
+<win:FAAppWindow xmlns="https://github.com/avaloniaui"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:win="using:FluentAvalonia.UI.Windowing"
+                 xmlns:ui="using:FluentAvalonia.UI.Controls"
+                 xmlns:views="using:PrintBlanks.App.Views"
+                 x:Class="PrintBlanks.App.Views.MainWindow"
+                 Title="Print Blank NextGen Labels"
+                 Width="1120" Height="780" MinWidth="960" MinHeight="660"
+                 WindowStartupLocation="CenterScreen">
+
+  <Grid Margin="16,8,16,14" RowDefinitions="*,Auto,Auto">
+
+    <!-- rail · center · adaptive right -->
+    <Grid Grid.Row="0" ColumnDefinitions="238,*,Auto">
+
+      <!-- STEP RAIL -->
+      <Border Classes="card" Grid.Column="0" Margin="0,0,12,0" Padding="8,10">
+        <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep, Mode=TwoWay}"
+                 ItemContainerTheme="{StaticResource RailItemTheme}"
+                 Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Top">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="Auto,*">
+                <Panel Width="26" Height="26" VerticalAlignment="Top">
+                  <Ellipse Fill="{DynamicResource SystemFillColorSuccessBrush}" IsVisible="{Binding IsDone}"/>
+                  <Ellipse Fill="{DynamicResource AccentFillColorDefaultBrush}" IsVisible="{Binding IsActive}"/>
+                  <Ellipse Fill="{DynamicResource ControlFillColorDefaultBrush}"
+                           Stroke="{DynamicResource CardStrokeColorDefaultBrush}" StrokeThickness="1.5"
+                           IsVisible="{Binding IsPending}"/>
+                  <TextBlock Text="✓" FontSize="13" FontWeight="Bold" Foreground="White"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsDone}"/>
+                  <TextBlock Text="{Binding Number}" FontSize="12" FontWeight="SemiBold" Foreground="White"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsActive}"/>
+                  <TextBlock Text="{Binding Number}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsPending}"/>
+                </Panel>
+                <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                  <TextBlock Text="{Binding Hint}" FontSize="11" Margin="0,1,0,0"
+                             Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- CENTER (one view per step, selected by IsVisible) -->
+      <Border Classes="card" Grid.Column="1" Padding="20,18">
+        <Panel>
+          <views:StepLabelsView IsVisible="{Binding IsStep1}"/>
+          <views:StepFieldsView IsVisible="{Binding IsStep2}"/>
+          <views:StepCodePrinterView IsVisible="{Binding IsStep3}"/>
+          <views:StepReviewView IsVisible="{Binding IsStep4}"/>
+        </Panel>
+      </Border>
+
+      <!-- RIGHT · adaptive preview (steps 1 & 4; step 2's preview lives inside its tabs) -->
+      <Border Classes="card" Grid.Column="2" Width="288" Margin="12,0,0,0" Padding="14"
+              IsVisible="{Binding ShowSidePreview}">
+        <Panel>
+          <!-- step 1: every loaded label, full design (what will actually print) -->
+          <DockPanel IsVisible="{Binding IsStep1}">
+            <TextBlock DockPanel.Dock="Top" Classes="caption" Text="Labels to print"/>
+            <ScrollViewer Margin="0,10,0,0">
+              <ItemsControl ItemsSource="{Binding QueuedLabels}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,12">
+                      <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,6"
+                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                      <Border CornerRadius="8" Padding="12" Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border Background="White" CornerRadius="5" Padding="6" HorizontalAlignment="Center"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                          <Image Source="{Binding FullPreview}" Stretch="Uniform" MaxHeight="150"/>
+                        </Border>
+                      </Border>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- gallery (step 4) -->
+          <DockPanel IsVisible="{Binding IsStep4}">
+            <TextBlock DockPanel.Dock="Top" Classes="caption" Text="Print Preview"/>
+            <ScrollViewer Margin="0,10,0,0">
+              <ItemsControl ItemsSource="{Binding QueuedLabels}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,12">
+                      <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,6"
+                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                      <Border CornerRadius="8" Padding="12" Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Border Background="White" CornerRadius="5" Padding="6" HorizontalAlignment="Center"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                          <Image Source="{Binding ConfiguredPreview}" Stretch="Uniform" MaxHeight="150"/>
+                        </Border>
+                      </Border>
+                      <TextBlock Text="{Binding PreviewStatus}" Margin="2,4,0,0" FontSize="10.5" TextWrapping="Wrap"
+                                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Panel>
+      </Border>
+    </Grid>
+
+    <!-- ACTION BAR -->
+    <Border Classes="card" Grid.Row="1" Margin="0,12,0,0" Padding="14,11">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button Grid.Column="0" Command="{Binding BackCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ui:FASymbolIcon Symbol="Back"/>
+            <TextBlock Text="Back" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="accent" Command="{Binding NextCommand}" IsVisible="{Binding !IsStep4}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding NextLabel}" VerticalAlignment="Center"/>
+            <ui:FASymbolIcon Symbol="Forward"/>
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="accent" Command="{Binding PrintCommand}" IsVisible="{Binding IsStep4}" Padding="18,8">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ui:FASymbolIcon Symbol="Print"/>
+            <TextBlock Text="{Binding PrintButtonLabel}" VerticalAlignment="Center" FontSize="14"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- STATUS -->
+    <TextBlock Grid.Row="2" Text="{Binding Status}" Margin="2,10,0,0"
+               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+  </Grid>
+</win:FAAppWindow>

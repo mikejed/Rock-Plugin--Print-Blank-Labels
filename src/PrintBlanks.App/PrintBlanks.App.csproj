@@ -1,44 +1,26 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PrintBlanks.App</RootNamespace>
+    <AssemblyName>PrintBlanks.App</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="PrintBlanks.ico" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PrintBlanks.Core\PrintBlanks.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
   </ItemGroup>
-
-  <ItemGroup>
-    <!-- Also embed the icon as a WPF resource so the window + title bar can show it via pack URI. -->
-    <Resource Include="PrintBlanks.ico" />
-  </ItemGroup>
-
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
-
-    <!-- Clean product name: drives the output filename (PrintNextGenBlanks.exe) and the
-         Win32 "Original filename" version property, replacing the default PrintBlanks.App.
-         Named so it can sit alongside the older PrintBlanks.exe in the same folder. -->
-    <AssemblyName>PrintNextGenBlanks</AssemblyName>
-    <ApplicationIcon>PrintBlanks.ico</ApplicationIcon>
-  </PropertyGroup>
-
-  <!-- Version-info metadata shown on the exe's Details tab -->
-  <PropertyGroup>
-    <Product>Print Blank NextGen Labels</Product>
-    <!-- AssemblyTitle drives the Win32 "File description" (top of Details tab, Task Manager) -->
-    <AssemblyTitle>Print Blank NextGen Labels</AssemblyTitle>
-    <Company>Christ's Church of Flagstaff</Company>
-    <Authors>Michael Garrison</Authors>
-    <Copyright>© 2026 Michael Garrison</Copyright>
-    <Description>Batch-prints blank NextGen Labels for Rock RMS check-in on Zebra printers.</Description>
-    <Version>4.0.0</Version>
-    <AssemblyVersion>4.0.0.0</AssemblyVersion>
-    <FileVersion>4.0.0.0</FileVersion>
-  </PropertyGroup>
 
 </Project>

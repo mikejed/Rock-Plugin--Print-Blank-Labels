@@ -1,10 +1,8 @@
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using PrintBlanks.Core;
-using Wpf.Ui.Controls;
 
-namespace PrintBlanks.App;
+namespace PrintBlanks.App.Views;
 
 public sealed class ServerLabelItem
 {
@@ -14,7 +12,7 @@ public sealed class ServerLabelItem
     public bool Selected { get; set; }
 }
 
-public partial class ServerDialog : FluentWindow
+public partial class ServerDialog : Window
 {
     private RockApiClient? _client;
 
@@ -22,22 +20,25 @@ public partial class ServerDialog : FluentWindow
     public string ServerUsed { get; private set; } = "";
     public string UsernameUsed { get; private set; } = "";
 
+    // Parameterless ctor for the XAML previewer/designer.
+    public ServerDialog() => InitializeComponent();
+
     public ServerDialog(string server, string username)
     {
         InitializeComponent();
         ServerBox.Text = server;
         UserBox.Text = username;
-        Loaded += (_, _) => PassBox.Focus();
+        Opened += (_, _) => PassBox.Focus();
     }
 
-    private async void GetLabels_Click(object sender, RoutedEventArgs e)
+    private async void GetLabels_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
             StatusText.Text = "Connecting…";
             _client?.Dispose();
-            _client = new RockApiClient(ServerBox.Text);
-            await _client.LoginAsync(UserBox.Text, PassBox.Password);
+            _client = new RockApiClient(ServerBox.Text ?? "");
+            await _client.LoginAsync(UserBox.Text ?? "", PassBox.Text ?? "");
 
             var labels = await _client.ListLabelsAsync();
             LabelsList.ItemsSource = labels
@@ -50,17 +51,17 @@ public partial class ServerDialog : FluentWindow
                 })
                 .ToList();
 
-            ServerUsed = ServerBox.Text;
-            UsernameUsed = UserBox.Text;
+            ServerUsed = ServerBox.Text ?? "";
+            UsernameUsed = UserBox.Text ?? "";
             StatusText.Text = $"{labels.Count} label(s). Check the ones to load.";
         }
-        catch (System.Exception ex)
+        catch (Exception ex)
         {
             StatusText.Text = "Error: " + ex.Message;
         }
     }
 
-    private async void LoadSelected_Click(object sender, RoutedEventArgs e)
+    private async void LoadSelected_Click(object? sender, RoutedEventArgs e)
     {
         if (_client is null) { StatusText.Text = "Get labels first."; return; }
 
@@ -77,16 +78,17 @@ public partial class ServerDialog : FluentWindow
                 var label = DesignedLabel.Parse(content);
                 Result.Add((it.Summary.Name, content, label, FieldStateFactory.ForLabel(label)));
             }
-            DialogResult = true;
-            Close();
+            Close(true);
         }
-        catch (System.Exception ex)
+        catch (Exception ex)
         {
             StatusText.Text = "Error: " + ex.Message;
         }
     }
 
-    protected override void OnClosed(System.EventArgs e)
+    private void Cancel_Click(object? sender, RoutedEventArgs e) => Close(false);
+
+    protected override void OnClosed(EventArgs e)
     {
         _client?.Dispose();
         base.OnClosed(e);

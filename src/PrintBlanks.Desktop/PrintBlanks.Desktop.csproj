@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Clean product name: drives the output filename (PrintNextGenBlanks.exe) and the
+         Win32 "Original filename". Named so it can sit alongside the older PrintBlanks.exe. -->
+    <AssemblyName>PrintNextGenBlanks</AssemblyName>
+    <ApplicationIcon>PrintBlanks.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Version-info metadata shown on the exe's Details tab (Windows) -->
+  <PropertyGroup>
+    <Product>Print Blank NextGen Labels</Product>
+    <AssemblyTitle>Print Blank NextGen Labels</AssemblyTitle>
+    <Company>Christ's Church of Flagstaff</Company>
+    <Authors>Michael Garrison</Authors>
+    <Copyright>© 2026 Michael Garrison</Copyright>
+    <Description>Batch-prints blank NextGen Labels for Rock RMS check-in on Zebra printers.</Description>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PrintBlanks.App\PrintBlanks.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+  </ItemGroup>
+
+</Project>

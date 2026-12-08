@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PrintBlanks.App.Views.StepCodePrinterView">
+
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="Code &amp; printer" FontSize="19" FontWeight="Bold"/>
+    <TextBlock DockPanel.Dock="Top" Margin="0,2,0,14" FontSize="12.5"
+               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+               Text="Set how the security code is generated and where the labels go."/>
+
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*">
+
+      <!-- Security code -->
+      <Border Classes="card" Grid.Column="0" Margin="0,0,6,0" Padding="16" VerticalAlignment="Top">
+        <StackPanel>
+          <TextBlock Text="Security code" FontSize="13" FontWeight="Bold" Margin="0,0,0,12"/>
+          <TextBlock Classes="caption" Text="MODE"/>
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,12">
+            <RadioButton Content="Random" IsChecked="{Binding IsRandomCode}" GroupName="code" Margin="0,0,16,0"/>
+            <RadioButton Content="Sequential" IsChecked="{Binding IsSequentialCode}" GroupName="code"/>
+          </StackPanel>
+
+          <!-- Prefix applies to both modes -->
+          <TextBlock Classes="caption" Text="PREFIX · OPTIONAL"/>
+          <TextBox Text="{Binding Prefix}" PlaceholderText="none" MaxLength="6" Margin="0,6,0,0"/>
+
+          <!-- Random: counts of each character class -->
+          <Grid Margin="0,12,0,0" ColumnDefinitions="*,*,*" IsVisible="{Binding IsRandomCode}">
+            <StackPanel Margin="0,0,6,0">
+              <TextBlock Classes="caption" Text="ALPHANUMERIC"/>
+              <TextBox Text="{Binding AlphaNumericCount}" MaxLength="2" Margin="0,6,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="3,0,3,0">
+              <TextBlock Classes="caption" Text="ALPHA"/>
+              <TextBox Text="{Binding AlphaCount}" MaxLength="2" Margin="0,6,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Margin="6,0,0,0">
+              <TextBlock Classes="caption" Text="NUMERIC"/>
+              <TextBox Text="{Binding NumericCount}" MaxLength="2" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Grid>
+
+          <!-- Sequential: start number + how many digits -->
+          <Grid Margin="0,12,0,0" ColumnDefinitions="*,Auto" IsVisible="{Binding IsSequentialCode}">
+            <StackPanel Margin="0,0,10,0">
+              <TextBlock Classes="caption" Text="START NUMBER"/>
+              <TextBox Text="{Binding SequentialStart}" Margin="0,6,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Width="92">
+              <TextBlock Classes="caption" Text="LENGTH"/>
+              <TextBox Text="{Binding Length}" MaxLength="3" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Grid>
+
+          <Border Margin="0,14,0,0" CornerRadius="9" Padding="14,12"
+                  Background="{DynamicResource AccentWeakBrush}"
+                  BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding CodeSample}" FontFamily="Cascadia Code, Consolas" FontSize="24" FontWeight="Bold"
+                         Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+              <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Sample code" FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock Text="a fresh one per set" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Printer -->
+      <Border Classes="card" Grid.Column="1" Margin="6,0,0,0" Padding="16" VerticalAlignment="Top">
+        <StackPanel>
+          <TextBlock Text="Printer" FontSize="13" FontWeight="Bold" Margin="0,0,0,12"/>
+          <TextBlock Classes="caption" Text="TARGET"/>
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,12">
+            <RadioButton Content="IP Address" IsChecked="{Binding IsNetworkPrinter}" GroupName="prn" Margin="0,0,16,0"/>
+            <RadioButton Content="Share (UNC)" IsChecked="{Binding IsSharePrinter}" GroupName="prn"/>
+          </StackPanel>
+          <TextBlock Classes="caption" Text="ADDRESS"/>
+          <TextBox Text="{Binding NetworkAddress}" PlaceholderText="10.0.1.42  (port 9100)" Margin="0,6,0,0"
+                   IsVisible="{Binding IsNetworkPrinter}"/>
+          <TextBox Text="{Binding SharePath}" PlaceholderText="\\host\share" Margin="0,6,0,0"
+                   IsVisible="{Binding IsSharePrinter}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

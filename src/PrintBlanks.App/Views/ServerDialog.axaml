@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        x:Class="PrintBlanks.App.Views.ServerDialog"
+        Title="Load Labels from Rock" Width="600" Height="500"
+        WindowStartupLocation="CenterOwner">
+
+  <Grid Margin="18,14,18,18" RowDefinitions="Auto,Auto,*,Auto">
+
+    <Grid Grid.Row="0" ColumnDefinitions="*,*,*,Auto">
+      <StackPanel Grid.Column="0" Margin="0,0,8,0">
+        <TextBlock Text="Server" FontSize="12"/>
+        <TextBox x:Name="ServerBox" Margin="0,4,0,0"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,8,0">
+        <TextBlock Text="Username" FontSize="12"/>
+        <TextBox x:Name="UserBox" Margin="0,4,0,0"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Margin="0,0,8,0">
+        <TextBlock Text="Password" FontSize="12"/>
+        <TextBox x:Name="PassBox" PasswordChar="●" Margin="0,4,0,0"/>
+      </StackPanel>
+      <Button Grid.Column="3" VerticalAlignment="Bottom" Classes="accent" Click="GetLabels_Click">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ui:FASymbolIcon Symbol="Download"/>
+          <TextBlock Text="Get Labels" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <TextBlock Grid.Row="1" Text="Check the labels to load:" FontWeight="SemiBold" Margin="0,14,0,6"/>
+
+    <Border Grid.Row="2" Classes="card" Padding="6">
+      <ListBox x:Name="LabelsList" Background="Transparent" BorderThickness="0">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding IsDesigned}" Margin="2" Content="{Binding Display}"/>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="False">
+      <TextBlock x:Name="StatusText" DockPanel.Dock="Left" VerticalAlignment="Center" TextWrapping="Wrap"
+                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+      <Button DockPanel.Dock="Right" Content="Cancel" Margin="8,0,0,0" Click="Cancel_Click"/>
+      <Button DockPanel.Dock="Right" Content="Load Selected" Classes="accent" Click="LoadSelected_Click"/>
+    </DockPanel>
+  </Grid>
+</Window>
