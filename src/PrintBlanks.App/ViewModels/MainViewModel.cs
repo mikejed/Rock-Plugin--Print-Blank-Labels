@@ -22,9 +22,9 @@ public sealed class MainViewModel : ViewModelBase
         _alphaNumericCount = _settings.CodeAlphaNumericCount;
         _alphaCount = _settings.CodeAlphaCount;
         _numericCount = _settings.CodeNumericCount;
-        _isSharePrinter = _settings.SharePrinter;
+        _useInstalledPrinter = _settings.UseInstalledPrinter;
         _networkAddress = _settings.NetworkAddress;
-        _sharePath = _settings.SharePath;
+        _selectedPrinter = _settings.PrinterName;
         _sets = _settings.Sets;
         _serverAddress = _settings.ServerAddress;
         _username = _settings.Username;
@@ -34,6 +34,7 @@ public sealed class MainViewModel : ViewModelBase
         RefreshPreviewCommand = new AsyncRelayCommand(RefreshPreviewAsync, () => SelectedLabel is not null);
         PrintCommand = new AsyncRelayCommand(PrintAsync, () => TotalLabels > 0 && HasPrinterTarget);
         LoadFromServerCommand = new RelayCommand(() => LoadFromServerRequested?.Invoke());
+        RefreshPrintersCommand = new RelayCommand(LoadPrinters);
 
         NextCommand = new RelayCommand(Advance, () => CanAdvance);
         BackCommand = new RelayCommand(() => { if (CurrentStep > 1) CurrentStep--; }, () => CurrentStep > 1);
@@ -49,6 +50,7 @@ public sealed class MainViewModel : ViewModelBase
         RefreshSteps();
         _selectedStep = Steps[_currentStep - 1];
         RestoreLabels();
+        LoadPrinters();
     }
 
     public int Dpi { get; } = 203;
@@ -179,28 +181,43 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     // --- Printer settings ---
-    private bool _isSharePrinter;
-    public bool IsSharePrinter
+    private bool _useInstalledPrinter;
+    public bool IsInstalledPrinter
     {
-        get => _isSharePrinter;
-        set { if (Set(ref _isSharePrinter, value)) { OnPropertyChanged(nameof(IsNetworkPrinter)); OnPrinterChanged(); } }
+        get => _useInstalledPrinter;
+        set { if (Set(ref _useInstalledPrinter, value)) { OnPropertyChanged(nameof(IsNetworkPrinter)); OnPrinterChanged(); } }
     }
-    public bool IsNetworkPrinter { get => !_isSharePrinter; set => IsSharePrinter = !value; }
+    public bool IsNetworkPrinter { get => !_useInstalledPrinter; set => IsInstalledPrinter = !value; }
 
     private string _networkAddress;
     public string NetworkAddress { get => _networkAddress; set { if (Set(ref _networkAddress, value)) OnPrinterChanged(); } }
 
-    private string _sharePath;
-    public string SharePath { get => _sharePath; set { if (Set(ref _sharePath, value)) OnPrinterChanged(); } }
+    /// <summary>Printers the OS has installed, for the "Installed printer" dropdown.</summary>
+    public ObservableCollection<string> InstalledPrinters { get; } = new();
+
+    private string? _selectedPrinter;
+    public string? SelectedPrinter { get => _selectedPrinter; set { if (Set(ref _selectedPrinter, value)) OnPrinterChanged(); } }
 
     public bool HasPrinterTarget =>
-        IsNetworkPrinter ? !string.IsNullOrWhiteSpace(NetworkAddress) : !string.IsNullOrWhiteSpace(SharePath);
+        IsNetworkPrinter ? !string.IsNullOrWhiteSpace(NetworkAddress) : !string.IsNullOrWhiteSpace(SelectedPrinter);
 
     private void OnPrinterChanged()
     {
         OnPropertyChanged(nameof(HasPrinterTarget));
         RefreshSummaries();
         RaiseCanExecuteChanged();
+    }
+
+    // Re-enumerate the OS printers, preserving the current/saved selection.
+    private void LoadPrinters()
+    {
+        var keep = _selectedPrinter;
+        InstalledPrinters.Clear();
+        foreach (var name in ZebraPrinter.ListInstalledPrinters())
+            InstalledPrinters.Add(name);
+        if (!string.IsNullOrWhiteSpace(keep) && !InstalledPrinters.Contains(keep))
+            InstalledPrinters.Insert(0, keep);   // keep a saved printer that isn't enumerated right now
+        SelectedPrinter = string.IsNullOrWhiteSpace(keep) ? null : keep;
     }
 
     // --- Batch ---
@@ -232,7 +249,7 @@ public sealed class MainViewModel : ViewModelBase
     public string PrinterSummary =>
         IsNetworkPrinter
             ? $"Network · {(string.IsNullOrWhiteSpace(NetworkAddress) ? "not set" : NetworkAddress)}"
-            : $"Share · {(string.IsNullOrWhiteSpace(SharePath) ? "not set" : SharePath)}";
+            : $"Printer · {(string.IsNullOrWhiteSpace(SelectedPrinter) ? "not set" : SelectedPrinter)}";
 
     public string FieldsSummary
     {
@@ -282,6 +299,7 @@ public sealed class MainViewModel : ViewModelBase
     public IAsyncRelayCommand RefreshPreviewCommand { get; }
     public IAsyncRelayCommand PrintCommand { get; }
     public IRelayCommand LoadFromServerCommand { get; }
+    public IRelayCommand RefreshPrintersCommand { get; }
     public IRelayCommand NextCommand { get; }
     public IRelayCommand BackCommand { get; }
     public IRelayCommand GoToStepCommand { get; }
@@ -449,7 +467,7 @@ public sealed class MainViewModel : ViewModelBase
         {
             Status = "Sending to printer…";
             if (IsNetworkPrinter) await Task.Run(() => ZebraPrinter.SendTcp(NetworkAddress, result.Zpl));
-            else await Task.Run(() => ZebraPrinter.SendToShare(SharePath, result.Zpl));
+            else await Task.Run(() => ZebraPrinter.SendToPrinter(SelectedPrinter!, result.Zpl));
 
             SequentialStart = gen.SequentialStart;   // persist the advanced sequential counter
             Save();
@@ -488,9 +506,9 @@ public sealed class MainViewModel : ViewModelBase
         _settings.CodeAlphaNumericCount = AlphaNumericCount;
         _settings.CodeAlphaCount = AlphaCount;
         _settings.CodeNumericCount = NumericCount;
-        _settings.SharePrinter = IsSharePrinter;
+        _settings.UseInstalledPrinter = IsInstalledPrinter;
         _settings.NetworkAddress = NetworkAddress;
-        _settings.SharePath = SharePath;
+        _settings.PrinterName = SelectedPrinter ?? "";
         _settings.Sets = Sets;
         _settings.Save();
     }

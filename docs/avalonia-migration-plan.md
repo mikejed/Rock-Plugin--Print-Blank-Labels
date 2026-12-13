@@ -103,13 +103,15 @@ still worth having as a cheap sanity check. Note: text, barcodes/QR, and `^GB`/`
 shapes are native ZPL drawn by the printer, so the imaging swap can't affect them at all.
 
 ### 4.3 Printing (`Services/ZebraPrinter.cs`)
-- `SendTcp` (raw socket :9100) — already cross-platform, no change. **This is the Mac path.**
-- `SendToShare` — **done (cross-platform rewrite applied in this migration):** writes the ZPL
-  straight to the share path with `File.WriteAllBytes`, replacing the Windows-only
-  `cmd.exe /c copy`. A mounted folder share (`\\host\share` on Windows, `/Volumes/share` on
-  macOS) gets a uniquely named `.zpl` job file; a direct file or printer-share endpoint path is
-  written in place. Works on any OS that can see the share. **Behavior change — verify against
-  the real setup**, especially a Windows *printer*-share endpoint vs. a plain file-share folder.
+Two targets, both raw passthrough so no print driver ever reinterprets the ZPL:
+- `SendTcp` (raw socket :9100) — cross-platform, direct to a networked printer's IP.
+- `SendToPrinter` / `ListInstalledPrinters` — send to an OS-installed printer by name. The
+  printer is set up once at the OS level (local USB, a TCP/IP port, or one shared from another
+  PC), then addressed by name. On Windows the raw bytes go through the spooler with the
+  winspool `RAW` datatype, which bypasses the driver; on macOS/Linux they go to the CUPS queue
+  via `lp -o raw`, which bypasses the filter chain. Enumeration is `EnumPrinters` on Windows and
+  `lpstat -e` elsewhere. This replaces the earlier UNC file-write "share" target, which only
+  worked on Windows and had no real macOS equivalent.
 
 ### 4.4 Settings path (`PrintBlanks.App/Settings.cs` — moves with the UI)
 - Already uses `Environment.SpecialFolder.ApplicationData`, which resolves per-OS

@@ -1,13 +1,20 @@
 name: build
 
 # Builds self-contained deliverables for all five target runtimes and uploads
-# each as a workflow artifact. GitHub-hosted runners + the default GITHUB_TOKEN
-# are all this needs — no repository secrets or settings changes required.
+# each as a workflow artifact. GitHub-hosted runners cover the build; the
+# Windows exes are additionally code-signed on pushes to main.
+#
+# Windows signing uses Azure Artifact Signing (formerly Trusted Signing) over
+# OIDC — no stored secrets. It reads three repository variables set under
+# Settings > Secrets and variables > Actions > Variables:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+# and authenticates via a federated credential on the app registration scoped
+# to refs/heads/main. Signing is skipped on pull requests and other branches.
 #
 # NOTE: the macOS .app bundles produced here are UNSIGNED and NOT notarized, so
 # Gatekeeper will warn on first launch (right-click > Open, or clear the
-# quarantine attribute). Signing/notarization would require adding an Apple
-# Developer certificate as a repository secret; left out on purpose for now.
+# quarantine attribute). Signing/notarization would require an Apple Developer
+# certificate; left out on purpose for now.
 
 on:
   push:
@@ -19,6 +26,12 @@ on:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
+
+# OIDC needs id-token: write so the Windows signing step can get an Entra token
+# without any stored secret; contents: read is enough for checkout.
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   build:
@@ -52,6 +65,38 @@ jobs:
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
             -o "dist/${{ matrix.rid }}"
+
+      # ---- Windows: code-sign the exe (main only) --------------------------
+      # OIDC login, then Azure Artifact Signing. Gated to pushes on main via
+      # github.ref, so PRs and other branches build unsigned; the federated
+      # credential is itself scoped to refs/heads/main as a second line.
+      #
+      # continue-on-error on both steps makes signing non-fatal: if the account,
+      # certificate, role, or credential is unavailable, the step is flagged red
+      # but the job keeps going and still uploads the (unsigned) exe. Watch for a
+      # red signing step on a run whose artifacts you intend to publish.
+      - name: Azure login (Windows signing)
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign (Windows)
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: azure/trusted-signing-action@v2
+        with:
+          endpoint: https://wus2.codesigning.azure.net/
+          trusted-signing-account-name: CCoFAppSigning
+          certificate-profile-name: CCoFCodeSigning
+          files-folder: dist/${{ matrix.rid }}
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
 
       # ---- macOS: publish into a hand-assembled .app bundle ----------------
       # A plain `dotnet publish` on macOS yields a bare executable, not a

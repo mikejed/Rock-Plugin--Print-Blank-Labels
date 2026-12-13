@@ -37,9 +37,9 @@ public sealed class Settings
 
     // Sequential-mode: number of digits to pad to.
     public int CodeLength { get; set; } = 4;
-    public bool SharePrinter { get; set; }
+    public bool UseInstalledPrinter { get; set; }
     public string NetworkAddress { get; set; } = "192.168.0.20";
-    public string SharePath { get; set; } = @"\\localhost\zpl";
+    public string PrinterName { get; set; } = "";
     public int Sets { get; set; } = 10;
 
     /// <summary>The most recently loaded set of labels and their field configuration.</summary>

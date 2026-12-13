@@ -74,13 +74,26 @@
           <TextBlock Classes="caption" Text="TARGET"/>
           <StackPanel Orientation="Horizontal" Margin="0,6,0,12">
             <RadioButton Content="IP Address" IsChecked="{Binding IsNetworkPrinter}" GroupName="prn" Margin="0,0,16,0"/>
-            <RadioButton Content="Share (UNC)" IsChecked="{Binding IsSharePrinter}" GroupName="prn"/>
+            <RadioButton Content="Installed printer" IsChecked="{Binding IsInstalledPrinter}" GroupName="prn"/>
           </StackPanel>
-          <TextBlock Classes="caption" Text="ADDRESS"/>
-          <TextBox Text="{Binding NetworkAddress}" PlaceholderText="10.0.1.42  (port 9100)" Margin="0,6,0,0"
-                   IsVisible="{Binding IsNetworkPrinter}"/>
-          <TextBox Text="{Binding SharePath}" PlaceholderText="\\host\share" Margin="0,6,0,0"
-                   IsVisible="{Binding IsSharePrinter}"/>
+
+          <!-- Direct IP (raw TCP:9100) -->
+          <StackPanel IsVisible="{Binding IsNetworkPrinter}">
+            <TextBlock Classes="caption" Text="ADDRESS"/>
+            <TextBox Text="{Binding NetworkAddress}" PlaceholderText="10.0.1.42  (port 9100)" Margin="0,6,0,0"/>
+          </StackPanel>
+
+          <!-- OS-installed printer (raw passthrough; works for a Zebra shared from another PC) -->
+          <StackPanel IsVisible="{Binding IsInstalledPrinter}">
+            <TextBlock Classes="caption" Text="PRINTER"/>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+              <ComboBox ItemsSource="{Binding InstalledPrinters}" SelectedItem="{Binding SelectedPrinter}"
+                        PlaceholderText="Select a printer" HorizontalAlignment="Stretch"/>
+              <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshPrintersCommand}"/>
+            </Grid>
+            <TextBlock Classes="caption" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Text="Any printer installed on this computer, including a Zebra shared from another PC. ZPL is sent raw."/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>
